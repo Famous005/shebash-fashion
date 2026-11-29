@@ -8,4 +8,5 @@ urlpatterns = [
     path('api/auth/', include('accounts.urls')),
     path('api/products/', include('products.urls')),
     path('api/services/', include('services.urls')),
+    path('api/measurements/', include('measurements.urls')),
 ]
