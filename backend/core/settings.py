@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     'products',
     'services',
     'measurements', 
+    'orders',
 ]
 
 # ============================================================

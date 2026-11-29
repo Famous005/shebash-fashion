@@ -33,3 +33,18 @@
 - **Context:** The platform handles both physical stock items (ready-to-wear dresses, fabrics, stones, beads, zippers) and custom labor workflows (sewing, stoning, beadwork).
 - **Decision:** Model physical goods in `products` and `product_variants` with strict stock locking, while modeling custom tailoring, stoning, and beadwork in `service_orders` linked to reusable `customer_measurements`.
 - **Consequences:** Clients can purchase tailoring materials and book a custom sewing/stoning service in one unified checkout, while returning clients can reuse saved body measurements.
+
+## ADR-005: Supabase schema is the source of truth for Django
+- **Date:** 2026-11-29
+- **Status:** Accepted
+- **Decision:** Tables are created in Supabase (docs/sql). Django models map onto them using SeparateDatabaseAndState or `--fake` migrations and `db_column` where names differ. Manual changes are recorded in docs/sql/002_schema_changes.sql.
+
+## ADR-006: Payments
+- **Date:** 2026-11-29
+- **Status:** Accepted
+- **Decision:** Paystack uses a unique reference per attempt, a customer-triggered verify endpoint, and a signed webhook as backup; an order is paid only if status and amount match. Manual transfer: the customer uploads a receipt file to the backend, stored in a private Supabase bucket (`payment-proofs`); the admin views it via a 10-minute signed link and approves.
+
+## ADR-007: Stock reservation
+- **Date:** 2026-11-29
+- **Status:** Accepted
+- **Decision:** Stock is deducted at order creation with row locking and restored when an order is cancelled. Unpaid orders hold stock until cancelled (expiry is planned).
