@@ -132,3 +132,26 @@ class OrderProductItem(models.Model):
 
     def __str__(self):
         return f'Order {self.order.order_reference} — variant {self.product_variant_id}'
+
+class ShippingRate(models.Model):
+    """Admin-editable shipping prices per delivery zone."""
+
+    ZONE_CHOICES = [
+        ('bida_local', 'Bida Local'),
+        ('minna_abuja_corridor', 'Niger State and Abuja'),
+        ('nigeria_nationwide', 'Rest of Nigeria'),
+        ('international', 'International'),
+    ]
+
+    zone = models.CharField(max_length=30, choices=ZONE_CHOICES, unique=True)
+    base_fee_ngn = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    per_kg_fee_ngn = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'shipping_rates'
+        ordering = ['id']
+
+    def __str__(self):
+        return f'{self.zone}: {self.base_fee_ngn} + {self.per_kg_fee_ngn}/kg'

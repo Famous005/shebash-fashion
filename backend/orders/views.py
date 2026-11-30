@@ -25,7 +25,7 @@ from django.db import transaction
 from django.db.models import F
 from products.models import ProductVariant
 
-from .models import BankAccountSettings, Order
+from .models import BankAccountSettings, Order, ShippingRate
 from .serializers import (
     BankAccountSerializer,
     BankAccountWriteSerializer,
@@ -33,6 +33,8 @@ from .serializers import (
     OrderCreateSerializer,
     OrderDetailSerializer,
     OrderListSerializer,
+    ShippingRateSerializer,
+    ShippingRateWriteSerializer,
 )
 
 
@@ -530,3 +532,36 @@ class AdminUpdateOrderStatusView(APIView):
             order.save()
 
         return Response(OrderDetailSerializer(order).data)
+
+
+class ShippingRateListView(APIView):
+    """GET /api/orders/shipping-rates/ — Current shipping prices per zone."""
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        rates = ShippingRate.objects.filter(is_active=True)
+        return Response({'results': ShippingRateSerializer(rates, many=True).data})
+
+
+class AdminShippingRateUpdateView(APIView):
+    """PATCH /api/orders/admin/shipping-rates/<zone>/ — Admin edits a zone's prices."""
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request, zone):
+        if request.user.role != 'admin':
+            return Response(
+                {'error': 'Permission denied.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        try:
+            rate = ShippingRate.objects.get(zone=zone)
+        except ShippingRate.DoesNotExist:
+            return Response(
+                {'error': 'Shipping zone not found.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        serializer = ShippingRateWriteSerializer(rate, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(ShippingRateSerializer(rate).data)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

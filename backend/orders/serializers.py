@@ -1,7 +1,7 @@
 
 
 from rest_framework import serializers
-from .models import BankAccountSettings, Order, OrderProductItem
+from .models import BankAccountSettings, Order, OrderProductItem, ShippingRate
 from products.models import ProductVariant
 from decimal import Decimal
 from django.db import transaction
@@ -194,3 +194,21 @@ class ManualPaymentProofSerializer(serializers.Serializer):
                 'Upload a JPG, PNG or WEBP image, or a PDF.'
             )
         return upload
+
+
+class ShippingRateSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = ShippingRate
+        fields = ['zone', 'base_fee_ngn', 'per_kg_fee_ngn', 'is_active', 'updated_at']
+
+
+class ShippingRateWriteSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = ShippingRate
+        fields = ['base_fee_ngn', 'per_kg_fee_ngn', 'is_active']
+        extra_kwargs = {
+            'base_fee_ngn': {'min_value': 0},
+            'per_kg_fee_ngn': {'min_value': 0},
+        }

@@ -15,6 +15,8 @@ from .views import (
     PaystackInitiateView,
     PaystackVerifyView,
     PaystackWebhookView,
+    ShippingRateListView,
+    AdminShippingRateUpdateView,
 )
 
 urlpatterns = [
@@ -24,6 +26,8 @@ urlpatterns = [
     # Orders
     path('', OrderCreateView.as_view(), name='order-create'),
     path('my/', MyOrdersView.as_view(), name='my-orders'),
+    path('shipping-rates/', ShippingRateListView.as_view(), name='shipping-rates'),
+    path('admin/shipping-rates/<str:zone>/', AdminShippingRateUpdateView.as_view(), name='admin-shipping-rate'),
     path('admin/', AdminOrderListView.as_view(), name='admin-orders'),
     path('paystack/webhook/', PaystackWebhookView.as_view(), name='paystack-webhook'),
     path('<str:reference>/', OrderDetailView.as_view(), name='order-detail'),
