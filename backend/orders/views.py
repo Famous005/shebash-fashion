@@ -1,4 +1,3 @@
-
 import hmac
 import hashlib
 import json
@@ -35,6 +34,7 @@ from .serializers import (
     OrderListSerializer,
     ShippingRateSerializer,
     ShippingRateWriteSerializer,
+    AdminSetShippingFeeSerializer,
 )
 
 
@@ -151,6 +151,7 @@ def _apply_paystack_success(order, data):
                 order.order_reference,
             )
         order.save()
+
     return True
 
 
@@ -168,6 +169,13 @@ class PaystackInitiateView(APIView):
                 {'error': 'Order not found.'},
                 status=status.HTTP_404_NOT_FOUND
             )
+
+        if order.shipping_fee_pending:
+            return Response(
+                {'error': 'The shipping fee for this international order has not been set yet. Please wait for admin confirmation.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
         if order.payment_method != 'paystack':
             return Response(
                 {'error': 'This order is not set for Paystack payment.'},
@@ -353,6 +361,12 @@ class ManualPaymentProofView(APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
 
+        if order.shipping_fee_pending:
+            return Response(
+                {'error': 'The shipping fee for this international order has not been set yet. Please wait for admin confirmation.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
         if order.payment_method != 'manual_bank_transfer':
             return Response(
                 {'error': 'This order is not set for manual bank transfer.'},
@@ -394,6 +408,7 @@ class ManualPaymentProofView(APIView):
             'payment_status': order.payment_status,
         })
 
+
 class AdminPaymentProofView(APIView):
     """GET /api/orders/admin/<reference>/payment-proof/ — temporary link to the receipt."""
     permission_classes = [IsAuthenticated]
@@ -425,6 +440,7 @@ class AdminPaymentProofView(APIView):
                 status=status.HTTP_502_BAD_GATEWAY
             )
         return Response({'url': url, 'expires_in_seconds': 600})
+
 
 class AdminApprovePaymentView(APIView):
     """PATCH /api/orders/<reference>/approve-payment/ — Admin approves manual payment."""
@@ -565,3 +581,36 @@ class AdminShippingRateUpdateView(APIView):
             serializer.save()
             return Response(ShippingRateSerializer(rate).data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class AdminSetShippingFeeView(APIView):
+    """PATCH /api/orders/admin/<reference>/shipping-fee/ — admin sets the fee on a held international order."""
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request, reference):
+        if request.user.role != 'admin':
+            return Response({'error': 'Permission denied.'}, status=status.HTTP_403_FORBIDDEN)
+
+        serializer = AdminSetShippingFeeSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        with transaction.atomic():
+            try:
+                order = Order.objects.select_for_update().get(order_reference=reference)
+            except Order.DoesNotExist:
+                return Response({'error': 'Order not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+            if not order.shipping_fee_pending:
+                return Response(
+                    {'error': 'This order is not waiting on a shipping fee.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            fee = serializer.validated_data['shipping_fee_ngn']
+            order.shipping_fee_ngn = fee
+            order.total_ngn = order.subtotal_ngn + fee
+            order.shipping_fee_pending = False
+            order.save()
+
+        return Response(OrderDetailSerializer(order).data)

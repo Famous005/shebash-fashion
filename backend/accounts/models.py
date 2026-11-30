@@ -56,6 +56,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     preferred_currency = models.CharField(max_length=3, default='NGN')
 
     # Django required fields
+    is_wholesale_buyer = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)

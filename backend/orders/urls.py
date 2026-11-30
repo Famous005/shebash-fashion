@@ -17,6 +17,7 @@ from .views import (
     PaystackWebhookView,
     ShippingRateListView,
     AdminShippingRateUpdateView,
+    AdminSetShippingFeeView,
 )
 
 urlpatterns = [
@@ -37,4 +38,5 @@ urlpatterns = [
     path('<str:reference>/approve-payment/', AdminApprovePaymentView.as_view(), name='approve-payment'),
     path('admin/<str:reference>/status/', AdminUpdateOrderStatusView.as_view(), name='admin-order-status'),
     path('admin/<str:reference>/payment-proof/', AdminPaymentProofView.as_view(), name='admin-payment-proof'),
+        path('admin/<str:reference>/shipping-fee/', AdminSetShippingFeeView.as_view(), name='admin-shipping-fee'),
 ]

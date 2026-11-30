@@ -62,6 +62,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             'created_at',
         ]
         read_only_fields = ['id', 'role', 'created_at']
+        read_only_fields = ['id', 'role', 'created_at', 'is_wholesale_buyer']
 
 
 class ShebashTokenObtainPairSerializer(TokenObtainPairSerializer):

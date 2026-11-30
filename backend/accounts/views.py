@@ -68,7 +68,6 @@ class LogoutView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-
 class MeView(APIView):
     """GET /api/auth/me/ — Return current logged-in user profile."""
     permission_classes = [IsAuthenticated]
@@ -88,3 +87,24 @@ class MeView(APIView):
             serializer.save()
             return Response(serializer.data, status=status.HTTP_200_OK)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+class AdminSetWholesaleView(APIView):
+    """PATCH /api/auth/admin/users/<id>/wholesale/ — approve or revoke wholesale pricing."""
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request, user_id):
+        if request.user.role != 'admin':
+            return Response({'error': 'Permission denied.'}, status=status.HTTP_403_FORBIDDEN)
+        try:
+            customer = User.objects.get(pk=user_id)
+        except User.DoesNotExist:
+            return Response({'error': 'User not found.'}, status=status.HTTP_404_NOT_FOUND)
+        value = request.data.get('is_wholesale_buyer')
+        if not isinstance(value, bool):
+            return Response(
+                {'error': 'is_wholesale_buyer must be true or false.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        customer.is_wholesale_buyer = value
+        customer.save(update_fields=['is_wholesale_buyer'])
+        return Response({'id': customer.id, 'is_wholesale_buyer': customer.is_wholesale_buyer})

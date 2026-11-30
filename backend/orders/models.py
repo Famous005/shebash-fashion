@@ -1,4 +1,4 @@
-# [Django] backend/orders/models.py
+
 
 import uuid
 from django.db import models
@@ -83,6 +83,8 @@ class Order(models.Model):
     fulfillment_method = models.CharField(max_length=30, choices=FULFILLMENT_CHOICES)
     subtotal_ngn = models.DecimalField(max_digits=12, decimal_places=2)
     shipping_fee_ngn = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
+    shipping_zone = models.CharField(max_length=30, null=True, blank=True)
+    shipping_fee_pending = models.BooleanField(default=False)
     total_ngn = models.DecimalField(max_digits=12, decimal_places=2)
     payment_method = models.CharField(
         max_length=25, choices=PAYMENT_METHOD_CHOICES, default='paystack'
