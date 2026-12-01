@@ -48,3 +48,15 @@
 - **Date:** 2026-11-29
 - **Status:** Accepted
 - **Decision:** Stock is deducted at order creation with row locking and restored when an order is cancelled. Unpaid orders hold stock until cancelled (expiry is planned).
+
+## ADR-008: Services app migration history corrected
+- **Date:** 2026-12-01
+- **Status:** Accepted
+- **Context:** `services/migrations/0001_initial.py` had wrongly contained the `measurements` app's `CustomerMeasurement` model (likely copy-paste in Session 5), leaving Django's migration state for `services` never actually describing `ServiceCatalog`/`OrderServiceBooking`. This was invisible until a `--check --dry-run` was run, since Supabase itself was never affected.
+- **Decision:** Replaced `services/0001_initial.py` with the correct Session-5 model shapes, re-pointed `0002_add_booking_fields.py`'s dependencies accordingly, and cleared+re-faked the two affected rows in `django_migrations` for the `services` app. No live Supabase table was altered by this fix.
+- **Consequences:** `python manage.py makemigrations --check --dry-run` should be run after any migration touching cross-app foreign keys (e.g. a field in one app referencing a model in another), to catch this class of error early.
+
+## ADR-009: Services joined into order checkout (Session 7b Part 2)
+- **Date:** 2026-12-01
+- **Status:** Accepted
+- **Decision:** `POST /api/services/book/` removed; `POST /api/orders/` now accepts `service_items` alongside `items`, pricing sewing + one stoning/beadwork add-on together, applying wholesale pricing per repeated (service, add-on) pair for approved buyers. `POST /api/services/quote/` prices without saving. A booking's `promised_delivery_date` is set only once payment is confirmed, counting every calendar day from that date using `estimated_days_snapshot`. Admin can directly edit a booking's date/status via `PATCH /api/orders/admin/service-items/<id>/`.

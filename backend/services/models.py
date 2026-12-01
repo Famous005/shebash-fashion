@@ -20,6 +20,7 @@ class ServiceCatalog(models.Model):
     )
     wholesale_min_qty = models.IntegerField(null=True, blank=True)
     estimated_days = models.IntegerField(default=5)
+    weight_grams = models.IntegerField(default=800)
     is_active = models.BooleanField(default=True)
 
     class Meta:
@@ -54,6 +55,13 @@ class OrderServiceBooking(models.Model):
         ('cancelled', 'Cancelled'),
     ]
 
+    order = models.ForeignKey(
+        'orders.Order',
+        on_delete=models.CASCADE,
+        null=True, blank=True,
+        related_name='service_items',
+        db_column='order_id',
+    )
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -63,6 +71,20 @@ class OrderServiceBooking(models.Model):
         ServiceCatalog,
         on_delete=models.PROTECT,
         related_name='bookings'
+    )
+    embellishment_service = models.ForeignKey(
+        ServiceCatalog,
+        on_delete=models.SET_NULL,
+        null=True, blank=True,
+        related_name='+',
+        db_column='embellishment_service_id',
+    )
+    measurement_profile = models.ForeignKey(
+        'measurements.CustomerMeasurement',
+        on_delete=models.SET_NULL,
+        null=True, blank=True,
+        related_name='+',
+        db_column='measurement_profile_id',
     )
     measurement_snapshot = models.JSONField(null=True, blank=True)
     fabric_source = models.CharField(max_length=35, choices=FABRIC_SOURCE_CHOICES)
@@ -74,7 +96,8 @@ class OrderServiceBooking(models.Model):
     stone_or_bead_color = models.CharField(max_length=80, null=True, blank=True)
     reference_image_urls = models.JSONField(null=True, blank=True)
     agreed_price_ngn = models.DecimalField(max_digits=12, decimal_places=2)
-    promised_delivery_date = models.DateField()
+    estimated_days_snapshot = models.IntegerField(default=0)
+    promised_delivery_date = models.DateField(null=True, blank=True)
     special_instructions = models.TextField(null=True, blank=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
     created_at = models.DateTimeField(auto_now_add=True)

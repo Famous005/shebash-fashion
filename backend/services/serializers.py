@@ -18,51 +18,16 @@ class ServiceCatalogSerializer(serializers.ModelSerializer):
             'wholesale_price_ngn',
             'wholesale_min_qty',
             'estimated_days',
+            'weight_grams',
             'is_active',
         ]
 
-
-class ServiceBookingCreateSerializer(serializers.ModelSerializer):
-    """Used when a customer creates a booking."""
-
-    class Meta:
-        model = OrderServiceBooking
-        fields = [
-            'service',
-            'measurement_snapshot',
-            'fabric_source',
-            'embellishment_placement',
-            'stone_or_bead_color',
-            'reference_image_urls',
-            'special_instructions',
-            'promised_delivery_date',
-        ]
-
-    def validate_service(self, value):
-        if not value.is_active:
-            raise serializers.ValidationError(
-                'This service is currently unavailable.'
-            )
-        return value
-
-    def create(self, validated_data):
-        service = validated_data['service']
-
-        # Calculate agreed price from service base price
-        agreed_price = service.base_price_ngn
-
-        booking = OrderServiceBooking.objects.create(
-            **validated_data,
-            agreed_price_ngn=agreed_price,
-            user=self.context['request'].user,
-        )
-        return booking
-
-
 class ServiceBookingDetailSerializer(serializers.ModelSerializer):
-    """Full booking detail including service info."""
+    """Full booking detail, shown inside an order or in my-bookings."""
 
     service = ServiceCatalogSerializer(read_only=True)
+    embellishment_service = ServiceCatalogSerializer(read_only=True)
+    order_reference = serializers.CharField(source='order.order_reference', read_only=True)
     user_name = serializers.CharField(source='user.full_name', read_only=True)
     user_email = serializers.CharField(source='user.email', read_only=True)
 
@@ -70,15 +35,18 @@ class ServiceBookingDetailSerializer(serializers.ModelSerializer):
         model = OrderServiceBooking
         fields = [
             'id',
+            'order_reference',
             'user_name',
             'user_email',
             'service',
-            'measurement_snapshot',
+            'embellishment_service',
+            'measurement_profile',
             'fabric_source',
             'embellishment_placement',
             'stone_or_bead_color',
             'reference_image_urls',
             'agreed_price_ngn',
+            'estimated_days_snapshot',
             'promised_delivery_date',
             'special_instructions',
             'status',
@@ -86,6 +54,74 @@ class ServiceBookingDetailSerializer(serializers.ModelSerializer):
             'updated_at',
         ]
 
+class ServiceQuoteSerializer(serializers.Serializer):
+    """POST /api/services/quote/ — price a service + optional add-on. Nothing is saved."""
+
+    service_id = serializers.IntegerField()
+    embellishment_service_id = serializers.IntegerField(required=False, allow_null=True)
+    quantity = serializers.IntegerField(min_value=1, default=1)
+
+    def validate(self, attrs):
+        try:
+            service = ServiceCatalog.objects.get(
+                pk=attrs['service_id'], is_active=True
+            )
+        except ServiceCatalog.DoesNotExist:
+            raise serializers.ValidationError({'service_id': 'Service not found.'})
+        if service.service_type != 'bespoke_sewing' and attrs.get('embellishment_service_id'):
+            raise serializers.ValidationError(
+                {'embellishment_service_id': 'Only a sewing service can take an embellishment add-on.'}
+            )
+
+        embellishment = None
+        emb_id = attrs.get('embellishment_service_id')
+        if emb_id:
+            try:
+                embellishment = ServiceCatalog.objects.get(pk=emb_id, is_active=True)
+            except ServiceCatalog.DoesNotExist:
+                raise serializers.ValidationError(
+                    {'embellishment_service_id': 'Embellishment service not found.'}
+                )
+            if embellishment.service_type not in ('stoning', 'beadwork'):
+                raise serializers.ValidationError(
+                    {'embellishment_service_id': 'Add-on must be a stoning or beadwork service.'}
+                )
+
+        attrs['service'] = service
+        attrs['embellishment'] = embellishment
+        return attrs
+
+    def to_quote(self, user):
+        service = self.validated_data['service']
+        embellishment = self.validated_data['embellishment']
+        qty = self.validated_data['quantity']
+
+        def price_for(item):
+            if (
+                user.is_authenticated
+                and getattr(user, 'is_wholesale_buyer', False)
+                and item.wholesale_price_ngn is not None
+                and item.wholesale_min_qty
+                and qty >= item.wholesale_min_qty
+            ):
+                return item.wholesale_price_ngn
+            return item.base_price_ngn
+
+        price = price_for(service)
+        days = service.estimated_days
+        weight = service.weight_grams
+        if embellishment:
+            price += price_for(embellishment)
+            days += embellishment.estimated_days
+            weight += embellishment.weight_grams
+
+        return {
+            'service_id': service.id,
+            'embellishment_service_id': embellishment.id if embellishment else None,
+            'unit_price_ngn': price,
+            'estimated_days': days,
+            'weight_grams': weight,
+        }
 
 class AdminServiceCatalogWriteSerializer(serializers.ModelSerializer):
     """Admin creates or updates a service."""
@@ -103,3 +139,4 @@ class AdminServiceCatalogWriteSerializer(serializers.ModelSerializer):
             'estimated_days',
             'is_active',
         ]
+

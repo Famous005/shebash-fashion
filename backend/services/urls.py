@@ -7,8 +7,8 @@ from .views import (
     AdminServiceCreateView,
     AdminServiceUpdateView,
     MyBookingsView,
-    ServiceBookingCreateView,
     ServiceDetailView,
+    ServiceQuoteView,
     ServiceListView,
 )
 
@@ -17,7 +17,7 @@ urlpatterns = [
     path('', ServiceListView.as_view(), name='service-list'),
     path('catalog/<str:service_code>/', ServiceDetailView.as_view(), name='service-detail'),
     # Customer (authenticated)
-    path('book/', ServiceBookingCreateView.as_view(), name='service-book'),
+    path('quote/', ServiceQuoteView.as_view(), name='service-quote'),
     path('my-bookings/', MyBookingsView.as_view(), name='my-bookings'),
     # Admin
     path('admin/create/', AdminServiceCreateView.as_view(), name='admin-service-create'),

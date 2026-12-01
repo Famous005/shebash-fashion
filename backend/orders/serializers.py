@@ -8,6 +8,10 @@ from addresses.models import CustomerAddress
 from products.models import ProductVariant
 from .storage import MAX_BYTES, detect_file_type
 
+from measurements.models import CustomerMeasurement
+from services.models import OrderServiceBooking, ServiceCatalog
+from services.serializers import ServiceBookingDetailSerializer
+
 from .models import BankAccountSettings, Order, OrderProductItem, ShippingRate
 
 
@@ -51,13 +55,34 @@ class OrderProductItemCreateSerializer(serializers.Serializer):
                 f'Product variant {value} is out of stock.'
             )
         return value
+
+class OrderServiceItemCreateSerializer(serializers.Serializer):
+    service_id = serializers.IntegerField()
+    embellishment_service_id = serializers.IntegerField(required=False, allow_null=True)
+    fabric_source = serializers.ChoiceField(choices=[
+        'client_supplied_dropoff_or_waybill',
+        'purchased_from_store',
+    ])
+    embellishment_placement = serializers.ChoiceField(
+        choices=[
+            'none', 'neckline_only', 'neckline_and_sleeves',
+            'scattered_full_body', 'heavy_full_couture',
+        ],
+        default='none',
+    )
+    stone_or_bead_color = serializers.CharField(required=False, allow_blank=True)
+    reference_image_urls = serializers.ListField(child=serializers.URLField(), required=False)
+    special_instructions = serializers.CharField(required=False, allow_blank=True)
+    measurement_profile_id = serializers.IntegerField(required=False, allow_null=True)
+
 class OrderCreateSerializer(serializers.Serializer):
-    """Create a new order. The server derives the shipping fee; the client never sends it."""
+    """Create a new order. The server derives shipping and service pricing."""
 
     address_id = serializers.IntegerField()
     payment_method = serializers.ChoiceField(choices=['paystack', 'manual_bank_transfer'])
     customer_notes = serializers.CharField(required=False, allow_blank=True)
-    items = OrderProductItemCreateSerializer(many=True, min_length=1)
+    items = OrderProductItemCreateSerializer(many=True, required=False, default=list)
+    service_items = OrderServiceItemCreateSerializer(many=True, required=False, default=list)
 
     FULFILLMENT_BY_ZONE = {
         'bida_local': 'local_dispatch',
@@ -66,6 +91,13 @@ class OrderCreateSerializer(serializers.Serializer):
         'international': 'international_courier',
     }
 
+    def validate(self, attrs):
+        if not attrs.get('items') and not attrs.get('service_items'):
+            raise serializers.ValidationError(
+                'Add at least one product or one service to the order.'
+            )
+        return attrs
+
     def validate_address_id(self, value):
         user = self.context['request'].user
         try:
@@ -73,15 +105,34 @@ class OrderCreateSerializer(serializers.Serializer):
         except CustomerAddress.DoesNotExist:
             raise serializers.ValidationError('Address not found.')
 
+    def _price_catalog_item(self, user, item, qty):
+        if (
+            user.is_wholesale_buyer
+            and item.wholesale_price_ngn is not None
+            and item.wholesale_min_qty
+            and qty >= item.wholesale_min_qty
+        ):
+            return item.wholesale_price_ngn
+        return item.base_price_ngn
+
     def create(self, validated_data):
         address = validated_data.pop('address_id')
-        items_data = validated_data.pop('items')
+        items_data = validated_data.pop('items', [])
+        service_items_data = validated_data.pop('service_items', [])
         user = self.context['request'].user
 
         wanted = {}
         for item in items_data:
             vid = item['product_variant_id']
             wanted[vid] = wanted.get(vid, 0) + item['quantity']
+
+        # Group service items by (service, add-on) so wholesale counts repeats correctly
+        service_keys = [
+            (si['service_id'], si.get('embellishment_service_id')) for si in service_items_data
+        ]
+        service_counts = {}
+        for key in service_keys:
+            service_counts[key] = service_counts.get(key, 0) + 1
 
         with transaction.atomic():
             variants = {
@@ -93,7 +144,7 @@ class OrderCreateSerializer(serializers.Serializer):
 
             subtotal = Decimal('0.00')
             total_weight_grams = 0
-            details = []
+            product_details = []
             for vid, qty in wanted.items():
                 variant = variants[vid]
                 if variant.stock_quantity < qty:
@@ -113,11 +164,68 @@ class OrderCreateSerializer(serializers.Serializer):
                     unit_price = variant.price_override_ngn or product.wholesale_price_ngn
                 else:
                     unit_price = variant.effective_price_ngn
-
                 line_total = unit_price * qty
                 subtotal += line_total
                 total_weight_grams += product.weight_grams * qty
-                details.append((variant, qty, unit_price, line_total))
+                product_details.append((variant, qty, unit_price, line_total))
+
+            service_ids = {s for s, _ in service_keys}
+            emb_ids = {e for _, e in service_keys if e}
+            services_by_id = {
+                s.id: s for s in ServiceCatalog.objects.filter(
+                    pk__in=service_ids | emb_ids, is_active=True
+                )
+            }
+
+            service_details = []
+            for si in service_items_data:
+                service = services_by_id.get(si['service_id'])
+                if not service:
+                    raise serializers.ValidationError(
+                        {'service_items': f"Service {si['service_id']} not found."}
+                    )
+                embellishment = None
+                emb_id = si.get('embellishment_service_id')
+                if emb_id:
+                    embellishment = services_by_id.get(emb_id)
+                    if not embellishment or embellishment.service_type not in ('stoning', 'beadwork'):
+                        raise serializers.ValidationError(
+                            {'service_items': 'Invalid embellishment service.'}
+                        )
+
+                qty_in_order = service_counts[(si['service_id'], emb_id)]
+                price = self._price_catalog_item(user, service, qty_in_order)
+                days = service.estimated_days
+                weight = service.weight_grams
+                if embellishment:
+                    price += self._price_catalog_item(user, embellishment, qty_in_order)
+                    days += embellishment.estimated_days
+                    weight += embellishment.weight_grams
+
+                measurement_profile = None
+                mp_id = si.get('measurement_profile_id')
+                if mp_id:
+                    try:
+                        measurement_profile = CustomerMeasurement.objects.get(pk=mp_id, user=user)
+                    except CustomerMeasurement.DoesNotExist:
+                        raise serializers.ValidationError(
+                            {'service_items': 'Measurement profile not found.'}
+                        )
+
+                subtotal += price
+                total_weight_grams += weight
+                service_details.append({
+                    'service': service,
+                    'embellishment_service': embellishment,
+                    'measurement_profile': measurement_profile,
+                    'fabric_source': si['fabric_source'],
+                    'embellishment_placement': si.get('embellishment_placement', 'none'),
+                    'stone_or_bead_color': si.get('stone_or_bead_color'),
+                    'reference_image_urls': si.get('reference_image_urls'),
+                    'special_instructions': si.get('special_instructions'),
+                    'agreed_price_ngn': price,
+                    'estimated_days_snapshot': days,
+                })
 
             zone = address.delivery_zone
             shipping_fee_pending = False
@@ -146,7 +254,7 @@ class OrderCreateSerializer(serializers.Serializer):
                 **validated_data,
             )
 
-            for variant, qty, unit_price, line_total in details:
+            for variant, qty, unit_price, line_total in product_details:
                 OrderProductItem.objects.create(
                     order=order,
                     product_variant_id=variant.id,
@@ -157,11 +265,15 @@ class OrderCreateSerializer(serializers.Serializer):
                 variant.stock_quantity -= qty
                 variant.save(update_fields=['stock_quantity'])
 
+            for detail in service_details:
+                OrderServiceBooking.objects.create(order=order, user=user, **detail)
+
         return order
 class OrderDetailSerializer(serializers.ModelSerializer):
     """Full order detail."""
 
     product_items = OrderProductItemSerializer(many=True, read_only=True)
+    service_items = ServiceBookingDetailSerializer(many=True, read_only=True)
     user_name = serializers.CharField(source='user.full_name', read_only=True)
     user_email = serializers.CharField(source='user.email', read_only=True)
     has_payment_proof = serializers.SerializerMethodField()
@@ -182,6 +294,7 @@ class OrderDetailSerializer(serializers.ModelSerializer):
             'gateway_reference',
             'has_payment_proof',
             'order_status',
+            'service_items',
             'customer_notes',
             'product_items',
             'created_at',

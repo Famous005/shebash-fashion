@@ -25,6 +25,7 @@ from django.db.models import F
 from products.models import ProductVariant
 
 from .models import BankAccountSettings, Order, ShippingRate
+from services.models import OrderServiceBooking
 from .serializers import (
     BankAccountSerializer,
     BankAccountWriteSerializer,
@@ -35,6 +36,7 @@ from .serializers import (
     ShippingRateSerializer,
     ShippingRateWriteSerializer,
     AdminSetShippingFeeSerializer,
+    ServiceBookingDetailSerializer,
 )
 
 
@@ -128,6 +130,14 @@ class OrderDetailView(APIView):
             )
         return Response(OrderDetailSerializer(order).data)
 
+def _set_service_delivery_dates(order):
+    """Once payment is confirmed, fix each booking's delivery date from today."""
+    today = timezone.now().date()
+    for booking in order.service_items.filter(promised_delivery_date__isnull=True):
+        booking.promised_delivery_date = today + timezone.timedelta(
+            days=booking.estimated_days_snapshot
+        )
+        booking.save(update_fields=['promised_delivery_date'])
 
 def _apply_paystack_success(order, data):
     """Mark an order paid, but only if currency and amount match what we charged."""
@@ -141,6 +151,7 @@ def _apply_paystack_success(order, data):
         return False
 
     if order.payment_status != 'paid':
+        _set_service_delivery_dates(order)
         order.payment_status = 'paid'
         order.gateway_reference = data.get('reference') or order.gateway_reference
         if order.order_status == 'awaiting_payment':
@@ -153,7 +164,6 @@ def _apply_paystack_success(order, data):
         order.save()
 
     return True
-
 
 class PaystackInitiateView(APIView):
     """POST /api/orders/<reference>/pay/paystack/ — Start a Paystack payment."""
@@ -471,6 +481,7 @@ class AdminApprovePaymentView(APIView):
         order.manual_payment_approved_by = request.user
         order.manual_payment_approved_at = timezone.now()
         order.save()
+        _set_service_delivery_dates(order)
 
         return Response({
             'message': 'Payment approved. Order confirmed.',
@@ -505,7 +516,6 @@ class AdminOrderListView(APIView):
             'count': orders.count(),
             'results': serializer.data,
         })
-
 
 class AdminUpdateOrderStatusView(APIView):
     """PATCH /api/orders/admin/<reference>/status/ — Admin updates order status."""
@@ -549,6 +559,36 @@ class AdminUpdateOrderStatusView(APIView):
 
         return Response(OrderDetailSerializer(order).data)
 
+class AdminServiceItemUpdateView(APIView):
+    """PATCH /api/orders/admin/service-items/<id>/ — admin edits a booking's date or status."""
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request, pk):
+        if request.user.role not in ['admin', 'tailor_staff']:
+            return Response({'error': 'Permission denied.'}, status=status.HTTP_403_FORBIDDEN)
+        try:
+            booking = OrderServiceBooking.objects.get(pk=pk)
+        except OrderServiceBooking.DoesNotExist:
+            return Response({'error': 'Booking not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        allowed = {}
+        if 'promised_delivery_date' in request.data:
+            allowed['promised_delivery_date'] = request.data['promised_delivery_date']
+        if 'status' in request.data:
+            valid = [s[0] for s in OrderServiceBooking.STATUS_CHOICES]
+            if request.data['status'] not in valid:
+                return Response(
+                    {'error': f'Invalid status. Choose from: {valid}'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            allowed['status'] = request.data['status']
+        if not allowed:
+            return Response({'error': 'Nothing to update.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        for field, value in allowed.items():
+            setattr(booking, field, value)
+        booking.save()
+        return Response(ServiceBookingDetailSerializer(booking).data)
 
 class ShippingRateListView(APIView):
     """GET /api/orders/shipping-rates/ — Current shipping prices per zone."""

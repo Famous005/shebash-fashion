@@ -8,9 +8,9 @@ from rest_framework.views import APIView
 from .models import ServiceCatalog, OrderServiceBooking
 from .serializers import (
     AdminServiceCatalogWriteSerializer,
-    ServiceBookingCreateSerializer,
     ServiceBookingDetailSerializer,
     ServiceCatalogSerializer,
+    ServiceQuoteSerializer,
 )
 
 
@@ -52,24 +52,15 @@ class ServiceDetailView(APIView):
         serializer = ServiceCatalogSerializer(service)
         return Response(serializer.data)
 
-
-class ServiceBookingCreateView(APIView):
-    """POST /api/services/book/ — Customer creates a service booking."""
-    permission_classes = [IsAuthenticated]
+class ServiceQuoteView(APIView):
+    """POST /api/services/quote/ — price a service + optional add-on. Public; nothing is saved."""
+    permission_classes = [AllowAny]
 
     def post(self, request):
-        serializer = ServiceBookingCreateSerializer(
-            data=request.data,
-            context={'request': request}
-        )
+        serializer = ServiceQuoteSerializer(data=request.data)
         if serializer.is_valid():
-            booking = serializer.save()
-            return Response(
-                ServiceBookingDetailSerializer(booking).data,
-                status=status.HTTP_201_CREATED
-            )
+            return Response(serializer.to_quote(request.user))
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
 
 class MyBookingsView(APIView):
     """GET /api/services/my-bookings/ — Customer views their own bookings."""
