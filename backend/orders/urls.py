@@ -19,6 +19,7 @@ from .views import (
     AdminShippingRateUpdateView,
     AdminSetShippingFeeView,
     AdminServiceItemUpdateView,
+    AdminExpireUnpaidView,
 )
 
 urlpatterns = [
@@ -41,4 +42,5 @@ urlpatterns = [
     path('admin/<str:reference>/payment-proof/', AdminPaymentProofView.as_view(), name='admin-payment-proof'),
     path('admin/<str:reference>/shipping-fee/', AdminSetShippingFeeView.as_view(), name='admin-shipping-fee'),
     path('admin/service-items/<int:pk>/', AdminServiceItemUpdateView.as_view(), name='admin-service-item-update'),
+    path('admin/expire-unpaid/', AdminExpireUnpaidView.as_view(), name='admin-expire-unpaid'),
 ]

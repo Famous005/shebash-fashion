@@ -23,6 +23,7 @@ from rest_framework.views import APIView
 from django.db import transaction
 from django.db.models import F
 from products.models import ProductVariant
+from .expiry import expire_unpaid_orders
 
 from .models import BankAccountSettings, Order, ShippingRate
 from services.models import OrderServiceBooking
@@ -84,6 +85,7 @@ class OrderCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        expire_unpaid_orders()
         serializer = OrderCreateSerializer(
             data=request.data,
             context={'request': request}
@@ -654,3 +656,12 @@ class AdminSetShippingFeeView(APIView):
             order.save()
 
         return Response(OrderDetailSerializer(order).data)
+
+class AdminExpireUnpaidView(APIView):
+    """POST /api/orders/admin/expire-unpaid/ — run the expiry sweep on demand."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        if request.user.role != 'admin':
+            return Response({'error': 'Permission denied.'}, status=status.HTTP_403_FORBIDDEN)
+        return Response({'expired': expire_unpaid_orders()})

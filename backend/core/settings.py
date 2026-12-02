@@ -172,3 +172,9 @@ SIMPLE_JWT = {
     'USER_ID_FIELD': 'id',
     'USER_ID_CLAIM': 'user_id',
 }
+
+# ============================================================
+# UNPAID ORDER EXPIRY
+# ============================================================
+PAYSTACK_EXPIRY_HOURS = int(os.getenv('PAYSTACK_EXPIRY_HOURS', 2))
+MANUAL_EXPIRY_HOURS = int(os.getenv('MANUAL_EXPIRY_HOURS', 24))
