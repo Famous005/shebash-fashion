@@ -77,3 +77,9 @@
 - **Status:** Accepted
 - **Decision:** Unpaid orders expire automatically: Paystack after 2 hours (`PAYSTACK_EXPIRY_HOURS`), manual bank transfer after 24 hours (`MANUAL_EXPIRY_HOURS`), counted from order creation. Orders with an uploaded receipt never expire automatically. Expiry cancels the order, returns its stock, and cancels its service bookings. The sweep runs on every new order, through `POST /api/orders/admin/expire-unpaid/`, and through the `expire_unpaid_orders` management command. A Paystack payment arriving after expiry marks the order paid but leaves it cancelled and logs a "refund needed" warning; there is no refund screen yet.
 - **Consequences:** Admins must watch for late Paystack payments until a refund flow exists. A scheduled external trigger is needed once deployed, since the free hosting tier sleeps.
+
+## ADR-012: Unpaid order expiry (Session 7b Part 5)
+- **Date:** 2026-12-02
+- **Status:** Accepted
+- **Decision:** Unpaid orders expire automatically: Paystack after 2 hours (`PAYSTACK_EXPIRY_HOURS`), manual bank transfer after 24 hours (`MANUAL_EXPIRY_HOURS`), counted from order creation. Orders with an uploaded receipt never expire automatically. Expiry cancels the order, returns its stock, and cancels its service bookings. The sweep runs on every new order, through `POST /api/orders/admin/expire-unpaid/`, and through the `expire_unpaid_orders` management command. A Paystack payment arriving after expiry marks the order paid but leaves it cancelled and logs a "refund needed" warning; there is no refund screen yet.
+- **Consequences:** Admins must watch for late Paystack payments until a refund flow exists. A scheduled external trigger is needed once deployed, since the free hosting tier sleeps.
