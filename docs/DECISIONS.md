@@ -60,3 +60,8 @@
 - **Date:** 2026-12-01
 - **Status:** Accepted
 - **Decision:** `POST /api/services/book/` removed; `POST /api/orders/` now accepts `service_items` alongside `items`, pricing sewing + one stoning/beadwork add-on together, applying wholesale pricing per repeated (service, add-on) pair for approved buyers. `POST /api/services/quote/` prices without saving. A booking's `promised_delivery_date` is set only once payment is confirmed, counting every calendar day from that date using `estimated_days_snapshot`. Admin can directly edit a booking's date/status via `PATCH /api/orders/admin/service-items/<id>/`.
+
+## ADR-010: Style reference photo upload (Session 7b Part 3)
+- **Date:** 2026-12-01
+- **Status:** Accepted
+- **Decision:** Customers upload style-reference photos directly to a backend endpoint (`POST /api/services/bookings/<id>/photos/`), one at a time, stored in a private Supabase bucket (`style-references`), same content-sniffing validation as payment proofs. Cap of 5 photos per booking, 5 MB each. Uploads are blocked once the parent order reaches `cutting_and_sewing` or any later status. Admin views photos via 10-minute signed links (`GET /api/services/admin/bookings/<id>/photos/`).

@@ -2,7 +2,7 @@
 
 from rest_framework import serializers
 from .models import ServiceCatalog, OrderServiceBooking
-
+from orders.storage import MAX_BYTES, detect_file_type
 
 class ServiceCatalogSerializer(serializers.ModelSerializer):
 
@@ -140,3 +140,18 @@ class AdminServiceCatalogWriteSerializer(serializers.ModelSerializer):
             'is_active',
         ]
 
+class StylePhotoUploadSerializer(serializers.Serializer):
+    """Customer uploads one style-reference photo at a time."""
+    photo = serializers.FileField()
+
+    def validate_photo(self, upload):
+        if upload.size > MAX_BYTES:
+            raise serializers.ValidationError('File too large. Maximum is 5 MB.')
+        head = upload.read(16)
+        upload.seek(0)
+        content_type, _ = detect_file_type(head)
+        if not content_type:
+            raise serializers.ValidationError(
+                'Upload a JPG, PNG or WEBP image, or a PDF.'
+            )
+        return upload

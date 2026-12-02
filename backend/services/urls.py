@@ -10,6 +10,8 @@ from .views import (
     ServiceDetailView,
     ServiceQuoteView,
     ServiceListView,
+    StylePhotoUploadView, 
+    AdminStylePhotosView,
 )
 
 urlpatterns = [
@@ -24,4 +26,6 @@ urlpatterns = [
     path('admin/<int:pk>/', AdminServiceUpdateView.as_view(), name='admin-service-update'),
     path('admin/bookings/', AdminBookingListView.as_view(), name='admin-booking-list'),
     path('admin/bookings/<int:pk>/', AdminBookingUpdateView.as_view(), name='admin-booking-update'),
+    path('bookings/<int:pk>/photos/', StylePhotoUploadView.as_view(), name='style-photo-upload'),
+    path('admin/bookings/<int:pk>/photos/', AdminStylePhotosView.as_view(), name='admin-style-photos'),
 ]

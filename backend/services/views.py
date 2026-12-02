@@ -1,4 +1,17 @@
 
+import logging
+
+from rest_framework.parsers import FormParser, MultiPartParser
+
+from orders.storage import STYLE_BUCKET, StorageError, create_signed_url, detect_file_type, upload_file
+
+logger = logging.getLogger(__name__)
+
+MAX_STYLE_PHOTOS = 5
+STYLE_UPLOAD_BLOCKED_STATUSES = {
+    'cutting_and_sewing', 'stoning_and_beading', 'quality_check',
+    'ready_for_pickup_or_dispatch', 'completed',
+}
 
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -11,8 +24,8 @@ from .serializers import (
     ServiceBookingDetailSerializer,
     ServiceCatalogSerializer,
     ServiceQuoteSerializer,
+    StylePhotoUploadSerializer,
 )
-
 
 class ServiceListView(APIView):
     """
@@ -173,3 +186,84 @@ class AdminBookingUpdateView(APIView):
             setattr(booking, field, value)
         booking.save()
         return Response(ServiceBookingDetailSerializer(booking).data)
+
+class StylePhotoUploadView(APIView):
+    """POST /api/services/bookings/<id>/photos/ — upload one style-reference photo."""
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request, pk):
+        try:
+            booking = OrderServiceBooking.objects.select_related('order').get(
+                pk=pk, user=request.user
+            )
+        except OrderServiceBooking.DoesNotExist:
+            return Response(
+                {'error': 'Booking not found.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        if booking.order and booking.order.order_status in STYLE_UPLOAD_BLOCKED_STATUSES:
+            return Response(
+                {'error': 'Style photos can no longer be added once production has started.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        existing = booking.reference_image_urls or []
+        if len(existing) >= MAX_STYLE_PHOTOS:
+            return Response(
+                {'error': f'Maximum of {MAX_STYLE_PHOTOS} style photos per booking.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        serializer = StylePhotoUploadSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        data = serializer.validated_data['photo'].read()
+        content_type, ext = detect_file_type(data[:16])
+
+        try:
+            path = upload_file(STYLE_BUCKET, f'booking-{booking.id}', data, content_type, ext)
+        except StorageError:
+            logger.exception('Style photo upload failed for booking %s', pk)
+            return Response(
+                {'error': 'Could not store the photo. Please try again.'},
+                status=status.HTTP_502_BAD_GATEWAY
+            )
+
+        existing.append(path)
+        booking.reference_image_urls = existing
+        booking.save(update_fields=['reference_image_urls'])
+        return Response(
+            {'message': 'Photo uploaded.', 'count': len(existing)},
+            status=status.HTTP_201_CREATED
+        )
+
+
+class AdminStylePhotosView(APIView):
+    """GET /api/services/admin/bookings/<id>/photos/ — temporary links to a booking's style photos."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk):
+        if request.user.role not in ['admin', 'tailor_staff']:
+            return Response(
+                {'error': 'Permission denied.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        try:
+            booking = OrderServiceBooking.objects.get(pk=pk)
+        except OrderServiceBooking.DoesNotExist:
+            return Response(
+                {'error': 'Booking not found.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        paths = booking.reference_image_urls or []
+        urls = []
+        for path in paths:
+            try:
+                urls.append(create_signed_url(path, 600, bucket=STYLE_BUCKET))
+            except StorageError:
+                logger.exception('Signing failed for style photo %s', path)
+                urls.append(None)
+        return Response({'urls': urls, 'expires_in_seconds': 600})

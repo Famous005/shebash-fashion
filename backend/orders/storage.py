@@ -5,6 +5,7 @@ import uuid
 import requests
 
 BUCKET = 'payment-proofs'
+STYLE_BUCKET = 'style-references'
 MAX_BYTES = 5 * 1024 * 1024  # 5 MB
 
 
@@ -44,12 +45,12 @@ def detect_file_type(head):
     return None, None
 
 
-def upload_proof(order_reference, data, content_type, ext):
-    """Upload to the private bucket. Returns the object path."""
-    path = f'{order_reference}/{uuid.uuid4().hex}.{ext}'
+def upload_file(bucket, path_prefix, data, content_type, ext):
+    """Upload to a private bucket under path_prefix/. Returns the object path."""
+    path = f'{path_prefix}/{uuid.uuid4().hex}.{ext}'
     try:
         response = requests.post(
-            f'{_base_url()}/object/{BUCKET}/{path}',
+            f'{_base_url()}/object/{bucket}/{path}',
             data=data,
             headers={**_headers(), 'Content-Type': content_type},
             timeout=20,
@@ -63,11 +64,16 @@ def upload_proof(order_reference, data, content_type, ext):
     return path
 
 
-def create_signed_url(path, expires_in=600):
-    """Temporary link to view a private file."""
+def upload_proof(order_reference, data, content_type, ext):
+    """Payment proofs: unchanged behaviour, now built on upload_file."""
+    return upload_file(BUCKET, order_reference, data, content_type, ext)
+
+
+def create_signed_url(path, expires_in=600, bucket=BUCKET):
+    """Temporary link to view a private file in the given bucket."""
     try:
         response = requests.post(
-            f'{_base_url()}/object/sign/{BUCKET}/{path}',
+            f'{_base_url()}/object/sign/{bucket}/{path}',
             json={'expiresIn': expires_in},
             headers=_headers(),
             timeout=10,
