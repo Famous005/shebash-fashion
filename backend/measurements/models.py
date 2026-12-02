@@ -3,7 +3,7 @@
 from django.db import models
 from django.conf import settings
 from django.core.exceptions import ValidationError
-
+from datetime import time
 
 class CustomerMeasurement(models.Model):
 
@@ -70,6 +70,7 @@ class CustomerMeasurement(models.Model):
     measurement_source = models.CharField(
         max_length=20, choices=SOURCE_CHOICES, default='self_submitted'
     )
+    appointment_datetime = models.DateTimeField(null=True, blank=True)
 
     notes = models.TextField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -108,3 +109,28 @@ class CustomerMeasurement(models.Model):
                     )
         if errors:
             raise ValidationError(errors)
+
+class AppointmentSettings(models.Model):
+    """One global, admin-editable row controlling appointment booking."""
+
+    slot_minutes = models.IntegerField(default=60)
+    clients_per_slot = models.IntegerField(default=1)
+    open_time = models.TimeField(default=time(8, 30))
+    close_time = models.TimeField(default=time(18, 30))
+    days_open = models.JSONField(default=list)  # Monday=0 ... Sunday=6
+    booking_window_days = models.IntegerField(default=30)
+    min_notice_hours = models.IntegerField(default=12)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'appointment_settings'
+
+    def __str__(self):
+        return f'Appointment settings (updated {self.updated_at.date()})'
+
+    @classmethod
+    def current(cls):
+        obj, _ = cls.objects.get_or_create(
+            pk=1, defaults={'days_open': [0, 1, 2, 3, 4, 5, 6]}
+        )
+        return obj  

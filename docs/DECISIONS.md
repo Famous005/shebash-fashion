@@ -65,3 +65,9 @@
 - **Date:** 2026-12-01
 - **Status:** Accepted
 - **Decision:** Customers upload style-reference photos directly to a backend endpoint (`POST /api/services/bookings/<id>/photos/`), one at a time, stored in a private Supabase bucket (`style-references`), same content-sniffing validation as payment proofs. Cap of 5 photos per booking, 5 MB each. Uploads are blocked once the parent order reaches `cutting_and_sewing` or any later status. Admin views photos via 10-minute signed links (`GET /api/services/admin/bookings/<id>/photos/`).
+
+## ADR-011: Appointment time slots (Session 7b Part 4)
+- **Date:** 2026-12-02
+- **Status:** Accepted
+- **Decision:** Added `AppointmentSettings` (one global, admin-editable row: slot length, clients per slot, open/close time, days open, booking window, minimum notice) and `appointment_datetime` on `customer_measurements`. `POST /api/measurements/appointment/` now requires a specific slot, validated against notice/window rules and checked for availability under a row-level lock on the settings record to prevent double-booking. `GET /api/measurements/appointment-slots/?date=` shows public availability. Admin can edit settings and reschedule/cancel any booking's slot directly.
+- **Consequences:** Appointment bookings serialize against each other via the settings-row lock; this is adequate at this shop's scale but not a high-concurrency design.
