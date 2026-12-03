@@ -157,3 +157,82 @@ export interface QuoteResponse {
   estimated_days: number;
   weight_grams: number;
 }
+
+// ── Measurements ──────────────────────────────────────────────
+export type FitPreference     = "snug_fitted" | "standard_tailored" | "loose_flowing";
+export type PaddingPreference = "none" | "light_cup" | "structured_pushup";
+export type LiningPreference  = "full_cotton_lining" | "satin_lining" | "unlined";
+
+export interface MeasurementProfile {
+  id: number;
+  profile_label: string;
+  bust: string | null;
+  underbust: string | null;
+  waist: string | null;
+  hip: string | null;
+  shoulder_width: string | null;
+  half_length: string | null;
+  blouse_length: string | null;
+  sleeve_length: string | null;
+  armhole: string | null;
+  skirt_length: string | null;
+  gown_length: string | null;
+  fit_preference: FitPreference;
+  padding_preference: PaddingPreference;
+  lining_preference: LiningPreference;
+  measurement_source: string;
+  appointment_datetime: string | null;
+  notes: string | null;
+  updated_at: string;
+}
+
+export interface MeasurementPayload {
+  profile_label: string;
+  bust?: number;
+  underbust?: number;
+  waist?: number;
+  hip?: number;
+  shoulder_width?: number;
+  half_length?: number;
+  blouse_length?: number;
+  sleeve_length?: number;
+  armhole?: number;
+  skirt_length?: number;
+  gown_length?: number;
+  fit_preference?: FitPreference;
+  padding_preference?: PaddingPreference;
+  lining_preference?: LiningPreference;
+  notes?: string;
+}
+
+// ── Appointments ──────────────────────────────────────────────
+export interface AppointmentSettings {
+  slot_minutes: number;
+  clients_per_slot: number;
+  open_time: string;
+  close_time: string;
+  days_open: number[];
+  booking_window_days: number;
+  min_notice_hours: number;
+  updated_at: string;
+}
+
+export interface AppointmentSlot {
+  datetime: string;
+  available: boolean;
+  remaining: number;
+}
+
+export interface AppointmentSlotsResponse {
+  date: string;
+  slots: AppointmentSlot[];
+}
+
+export interface AppointmentPayload {
+  profile_label: string;
+  notes?: string;
+  fit_preference?: FitPreference;
+  padding_preference?: PaddingPreference;
+  lining_preference?: LiningPreference;
+  appointment_datetime: string;
+}
