@@ -59,9 +59,9 @@ class UserProfileSerializer(serializers.ModelSerializer):
             'phone_e164',
             'role',
             'preferred_currency',
+            'is_wholesale_buyer',
             'created_at',
         ]
-        read_only_fields = ['id', 'role', 'created_at']
         read_only_fields = ['id', 'role', 'created_at', 'is_wholesale_buyer']
 
 
