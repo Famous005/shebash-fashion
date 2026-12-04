@@ -15,6 +15,7 @@ interface AddressCardProps {
   onDelete:  (id: number) => void;
   selected?: boolean;
   onSelect?: (address: Address) => void;
+  hideActions?: boolean;
 }
 
 export default function AddressCard({
@@ -23,6 +24,7 @@ export default function AddressCard({
   onDelete,
   selected,
   onSelect,
+  hideActions,
 }: AddressCardProps) {
   return (
     <div
@@ -72,20 +74,22 @@ export default function AddressCard({
       </p>
 
       {/* Actions */}
-      <div style={{ display: "flex", gap: "1rem", marginTop: "0.25rem" }}>
-        <button
-          onClick={e => { e.stopPropagation(); onEdit(address); }}
-          style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "#C9A84C", background: "none", border: "none", cursor: "pointer", padding: 0 }}
-        >
-          Edit
-        </button>
-        <button
-          onClick={e => { e.stopPropagation(); onDelete(address.id); }}
-          style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "rgba(255,255,255,0.3)", background: "none", border: "none", cursor: "pointer", padding: 0 }}
-        >
-          Delete
-        </button>
-      </div>
+      {!hideActions && (
+        <div style={{ display: "flex", gap: "1rem", marginTop: "0.25rem" }}>
+          <button
+            onClick={e => { e.stopPropagation(); onEdit(address); }}
+            style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "#C9A84C", background: "none", border: "none", cursor: "pointer", padding: 0 }}
+          >
+            Edit
+          </button>
+          <button
+            onClick={e => { e.stopPropagation(); onDelete(address.id); }}
+            style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "rgba(255,255,255,0.3)", background: "none", border: "none", cursor: "pointer", padding: 0 }}
+          >
+            Delete
+          </button>
+        </div>
+      )}
     </div>
   );
 }

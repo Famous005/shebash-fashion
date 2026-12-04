@@ -236,3 +236,55 @@ export interface AppointmentPayload {
   lining_preference?: LiningPreference;
   appointment_datetime: string;
 }
+
+export interface OrderServiceItem {
+  id: number;
+  order_reference: string;
+  user_name: string;
+  user_email: string;
+  service: Service;
+  embellishment_service: Service | null;
+  measurement_profile: MeasurementProfile | null;
+  fabric_source: string;
+  embellishment_placement: string;
+  stone_or_bead_color: string | null;
+  reference_image_urls: string[] | null;
+  agreed_price_ngn: string;
+  estimated_days_snapshot: number;
+  promised_delivery_date: string | null;
+  special_instructions: string | null;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Order {
+  id: number;
+  order_reference: string;
+  user_name: string;
+  user_email: string;
+  fulfillment_method: string;
+  subtotal_ngn: string;
+  shipping_fee_ngn: string;
+  total_ngn: string;
+  payment_method: string;
+  payment_status: string;
+  gateway_reference: string | null;
+  has_payment_proof: boolean;
+  order_status: string;
+  service_items: OrderServiceItem[];
+  customer_notes: string | null;
+  product_items: unknown[]; // shape not yet confirmed for RTW/materials orders
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OrderSummary {
+  id: number;
+  order_reference: string;
+  total_ngn: string;
+  payment_method: string;
+  payment_status: string;
+  order_status: string;
+  created_at: string;
+}

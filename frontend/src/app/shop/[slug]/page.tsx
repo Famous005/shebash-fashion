@@ -10,6 +10,7 @@ import VariantSelector from "@/components/shop/VariantSelector";
 import { api } from "@/lib/api";
 import { Product, ProductVariant } from "@/lib/types";
 import { formatNaira } from "@/lib/format";
+import { useCart } from "@/context/CartContext";
 
 export default function ProductDetailPage() {
   const { slug } = useParams<{ slug: string }>();

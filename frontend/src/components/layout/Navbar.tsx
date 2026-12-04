@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useCart } from "@/context/CartContext";
 
 const navLinks = [
   { label: "Services",  href: "/#services"  },
@@ -15,6 +16,7 @@ const navLinks = [
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const { totalCount } = useCart();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 60);
@@ -118,6 +120,12 @@ export default function Navbar() {
             </Link>
           ))}
           <Link
+            href="/cart"
+            style={{ fontSize: "0.875rem", fontFamily: "var(--font-sans)", color: "rgba(255,255,255,0.85)", textDecoration: "none" }}
+          >
+            Cart{totalCount > 0 ? ` (${totalCount})` : ""}
+          </Link>
+          <Link
             href="/book"
             className="btn-gold"
             style={{ fontSize: "0.8rem", padding: "0.6rem 1.4rem" }}
@@ -212,6 +220,13 @@ export default function Navbar() {
             Book Now
           </Link>
 
+          <Link
+            href="/cart"
+            style={{ color: "rgba(255,255,255,0.85)", fontFamily: "var(--font-sans)", fontSize: "1rem", textDecoration: "none" }}
+            onClick={() => setMenuOpen(false)}
+          >
+            Cart{totalCount > 0 ? ` (${totalCount})` : ""}
+          </Link>
           <Link
             href="/auth/register"
             style={{
