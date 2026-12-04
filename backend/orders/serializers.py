@@ -297,6 +297,8 @@ class OrderDetailSerializer(serializers.ModelSerializer):
             'service_items',
             'customer_notes',
             'product_items',
+            'shipping_zone',
+            'shipping_fee_pending',
             'created_at',
             'updated_at',
         ]
@@ -315,6 +317,8 @@ class OrderListSerializer(serializers.ModelSerializer):
             'total_ngn',
             'payment_method',
             'payment_status',
+            'shipping_zone',
+            'shipping_fee_pending',
             'order_status',
             'created_at',
         ]
