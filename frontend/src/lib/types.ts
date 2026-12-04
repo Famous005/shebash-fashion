@@ -266,6 +266,8 @@ export interface Order {
   fulfillment_method: string;
   subtotal_ngn: string;
   shipping_fee_ngn: string;
+  shipping_zone: string | null;
+  shipping_fee_pending: boolean;
   total_ngn: string;
   payment_method: string;
   payment_status: string;

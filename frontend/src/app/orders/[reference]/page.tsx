@@ -45,9 +45,11 @@ export default function OrderConfirmationPage() {
                   <span style={{ fontFamily: "var(--font-sans)", fontSize: "0.82rem", color: "#FFFFFF" }}>{formatNaira(order.subtotal_ngn)}</span>
                 </div>
                 <div style={{ display: "flex", justifyContent: "space-between" }}>
-                  <span style={{ fontFamily: "var(--font-sans)", fontSize: "0.82rem", color: "rgba(255,255,255,0.5)" }}>Shipping ({order.fulfillment_method.replace(/_/g, " ")})</span>
+                  <span style={{ fontFamily: "var(--font-sans)", fontSize: "0.82rem", color: "rgba(255,255,255,0.5)" }}>
+                    Shipping{order.shipping_zone ? ` (${order.shipping_zone.replace(/_/g, " ")})` : ""}
+                  </span>
                   <span style={{ fontFamily: "var(--font-sans)", fontSize: "0.82rem", color: "#FFFFFF" }}>
-                    {parseFloat(order.shipping_fee_ngn) === 0 ? "Pending" : formatNaira(order.shipping_fee_ngn)}
+                    {order.shipping_fee_pending ? "Pending" : formatNaira(order.shipping_fee_ngn)}
                   </span>
                 </div>
                 <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid rgba(201,168,76,0.1)", paddingTop: "0.6rem" }}>
@@ -56,9 +58,9 @@ export default function OrderConfirmationPage() {
                 </div>
               </div>
 
-                {parseFloat(order.shipping_fee_ngn) === 0 && (
+                {order.shipping_zone === "international" && order.shipping_fee_pending && (
                 <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.82rem", color: "#E8C97A", marginBottom: "1.5rem" }}>
-                  Shipping fee will be confirmed by the shop before payment.
+                  This is an international order — shipping will be confirmed by the shop before payment.
                 </p>
               )}
 
