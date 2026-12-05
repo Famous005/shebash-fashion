@@ -224,9 +224,10 @@ class PaystackInitiateView(APIView):
                 'user_id': request.user.id,
             },
         }
-        callback_url = os.getenv('PAYSTACK_CALLBACK_URL')
-        if callback_url:
-            payload['callback_url'] = callback_url
+        frontend_url = os.getenv('FRONTEND_URL', 'http://localhost:3000').rstrip('/')
+        payload['callback_url'] = (
+            f'{frontend_url}/orders/{order.order_reference}/payment-result'
+        )
 
         try:
             response = requests.post(
