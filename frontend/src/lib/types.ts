@@ -290,3 +290,28 @@ export interface OrderSummary {
   order_status: string;
   created_at: string;
 }
+
+// ── Payment ───────────────────────────────────────────────────
+export interface PaystackInitResponse {
+  authorization_url: string;
+  access_code: string;
+  reference: string;
+}
+
+export interface PaystackVerifyResponse {
+  order_reference: string;
+  payment_status: string;
+  order_status: string;
+}
+
+export interface BankDetails {
+  bank_name: string;
+  account_name: string;
+  account_number: string;
+}
+
+export interface ManualPaymentResponse {
+  message: string;
+  order_reference: string;
+  payment_status: string;
+}

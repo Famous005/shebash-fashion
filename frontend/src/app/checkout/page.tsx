@@ -28,6 +28,7 @@ export default function CheckoutPage() {
   const [notes,         setNotes]         = useState("");
   const [submitting,    setSubmitting]    = useState(false);
   const [error,         setError]         = useState<string | null>(null);
+  const [orderPlaced,   setOrderPlaced]   = useState(false);
 
   const fetchAddresses = useCallback(async () => {
     setAddrLoading(true);
@@ -43,14 +44,15 @@ export default function CheckoutPage() {
     }
   }, []);
 
-useEffect(() => {
+  useEffect(() => {
+    if (orderPlaced) return; // don't redirect away once checkout has succeeded
     if (!authLoading && !user) { router.push("/auth/login"); return; }
     if (!authLoading && items.length === 0) { router.push("/cart"); return; }
     if (user) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       fetchAddresses();
     }
-  }, [user, authLoading, items.length, router, fetchAddresses]);
+  }, [user, authLoading, items.length, router, fetchAddresses, orderPlaced]);
 
   async function handleAddAddress(payload: AddressPayload) {
     const addr = await api.post<Address>("/addresses/", payload, true);
@@ -92,6 +94,7 @@ useEffect(() => {
 
     try {
       const order = await api.post<Order>("/orders/", payload, true);
+      setOrderPlaced(true);
       clearCart();
       router.push(`/orders/${order.order_reference}`);
     } catch (err) {
